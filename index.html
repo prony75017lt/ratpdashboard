@@ -391,11 +391,12 @@ function getLineDisplay(lineRef) {
       throw new Error(`Erreur 429 persistante pour ${arret.label}`);
     }
 
-    function tempsRestant(expectedTime) {
-      const now = new Date();
-      const expected = new Date(expectedTime);
-      const diffMs = expected - now;
-      const diffMin = Math.round(diffMs / 60000);
+ function tempsRestant(expectedTime) {
+ const now = new Date();
+ const expected = new Date(expectedTime);
+ const diffMs = expected - now;
+ const diffMin = Math.round(diffMs / 60000);
+ if (isNaN(diffMin)) return { text: '—', classe: 'comfortable' };
 
       if (diffMin <= 0)  return { text: 'À quai',  classe: 'approche' };
       if (diffMin <= 2)  return { text: `${diffMin} min`, classe: 'imminent' };
@@ -408,22 +409,24 @@ function getLineDisplay(lineRef) {
     }
 
 function parseVisit(visit) {
-  const mvj = visit?.MonitoredVehicleJourney ?? {};
-  const call = mvj?.MonitoredCall ?? {};
-
-  const lineName = mvj?.PublishedLineName?.[0]?.value ?? null;
-  const lineRef  = mvj?.LineRef?.value ?? null;           // ← cette ligne est essentielle
-
-  const destination = mvj?.DestinationName?.[0]?.value
-      ?? call?.DestinationDisplay?.[0]?.value
-      ?? 'Direction inconnue';
-
-  const expectedTime = call?.ExpectedArrivalTime
-      ?? call?.ExpectedDepartureTime
-      ?? call?.AimedArrivalTime
-      ?? null;
-
-  return { lineName, lineRef, destination, expectedTime };  // ← lineRef ajouté ici
+ const mvj = visit?.MonitoredVehicleJourney ?? {};
+ const call = mvj?.MonitoredCall ?? {};
+ const lineName = mvj?.PublishedLineName?.[0]?.value ?? null;
+ const lineRef = mvj?.LineRef?.value ?? null;
+ const destination = mvj?.DestinationName?.[0]?.value
+ ?? call?.DestinationDisplay?.[0]?.value
+ ?? mvj?.DestinationDisplay?.[0]?.value
+ ?? 'Direction inconnue';
+ const candidats = [
+ call?.ExpectedArrivalTime,
+ call?.ExpectedDepartureTime,
+ call?.AimedArrivalTime,
+ call?.AimedDepartureTime
+ ];
+ const expectedTime = candidats
+ .map(v => (v && typeof v === 'object' && 'value' in v) ? v.value : v)
+ .find(v => v && !isNaN(new Date(v).getTime())) ?? null;
+ return { lineName, lineRef, destination, expectedTime };
 }
 
     // ---- PROGRESS BAR LOGIC ----
